@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "NSAudioCaptureUsageDescription": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QuietDeck leitet den Ton dieses Macs durch seinen Equalizer zu deinem Kopfhörer, wenn du das einschaltest."
+          }
+        }
+      }
+    },
     "NSBluetoothAlwaysUsageDescription": {
       "localizations": {
         "de": {

@@ -16,6 +16,7 @@ final class AppModel {
     private(set) var availability: Availability
     private(set) var controller: DeviceController?
     let presets = EqualizerPresetStore()
+    let macEqualizer = MacEqualizerModel()
     let settings: AppSettings
     let notifier: Notifier
     let console = ProtocolConsoleModel()
@@ -67,11 +68,14 @@ final class AppModel {
         console.attach(driver.rawConsole)
 
         let address = device.address
+        macEqualizer.attach(address: address)
         watcher = BluetoothConnectionWatcher { connected in
             guard connected == address else { return }
             Task { await session.deviceAppeared() }
         }
-        controller.localStream = SilentOutputStream()
+        controller.localStream = SilentOutputStream(headsetAddress: address) {
+            _ = await BluetoothDevices.reconnect(address: address)
+        }
         let notifier = notifier
         controller.onBatteryReading = { notifier.batteryChanged(percent: $0) }
         controller.onPhaseChange = { notifier.phaseChanged($0) }

@@ -7,11 +7,17 @@ public struct PairedBluetoothDevice: Sendable, Equatable {
     public var address: String
     /// Informational only: the system's value can be stale, even while audio plays.
     public var reportedConnected: Bool
+    public var vendorID: UInt16?
+    public var productID: UInt16?
 
-    public init(name: String, address: String, reportedConnected: Bool) {
+    public init(
+        name: String, address: String, reportedConnected: Bool, vendorID: UInt16? = nil, productID: UInt16? = nil
+    ) {
         self.name = name
         self.address = address
         self.reportedConnected = reportedConnected
+        self.vendorID = vendorID
+        self.productID = productID
     }
 }
 
@@ -34,9 +40,18 @@ public enum BluetoothDevices {
     public static func paired() async -> [PairedBluetoothDevice] {
         await onBackgroundThread {
             QDPairedDevices().map {
-                PairedBluetoothDevice(name: $0.name, address: $0.address, reportedConnected: $0.isConnected)
+                PairedBluetoothDevice(
+                    name: $0.name, address: $0.address, reportedConnected: $0.isConnected,
+                    vendorID: $0.vendorID == 0 ? nil : $0.vendorID,
+                    productID: $0.productID == 0 ? nil : $0.productID
+                )
             }
         }
+    }
+
+    /// Drops the link and opens it again. Takes seconds, and the RFCOMM session drops too.
+    public static func reconnect(address: String) async -> Bool {
+        await onBackgroundThread { QDReconnectDevice(address) }
     }
 
     private static func onBackgroundThread<Value: Sendable>(

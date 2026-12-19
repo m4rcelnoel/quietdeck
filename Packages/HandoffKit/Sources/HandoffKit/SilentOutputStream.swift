@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreAudio
 import QuietDeckCore
 
 /// Plays silence on the default output. Headphones treat this like any other stream,
@@ -6,11 +7,34 @@ import QuietDeckCore
 @MainActor
 public final class SilentOutputStream: LocalAudioStream {
     private var engine: AVAudioEngine?
+    private nonisolated let headsetAddress: String?
+    private nonisolated let reconnectHeadset: (@Sendable () async -> Void)?
 
-    public nonisolated init() {}
+    /// - Parameters:
+    ///   - headsetAddress: The headset's Bluetooth address, to check it's an audio output here.
+    ///   - reconnectHeadset: Restores the link. Some headsets, such as the QC35 II, leave this
+    ///     Mac connected but without an audio device after another device took over.
+    public nonisolated init(headsetAddress: String? = nil, reconnectHeadset: (@Sendable () async -> Void)? = nil) {
+        self.headsetAddress = headsetAddress
+        self.reconnectHeadset = reconnectHeadset
+    }
 
-    public func start() {
+    public func start() async {
         guard engine == nil else { return }
+        if let headsetAddress {
+            if let reconnectHeadset, Self.outputDevice(headsetAddress) == nil {
+                await reconnectHeadset()
+                // macOS adds the audio device a moment after the link is back.
+                for _ in 0..<40 where Self.outputDevice(headsetAddress) == nil {
+                    try? await Task.sleep(for: .milliseconds(250))
+                }
+            }
+            // Silence on another output doesn't reach the headset. Moving the output there
+            // is also what bringing audio here means.
+            if let device = Self.outputDevice(headsetAddress) {
+                Self.makeDefaultOutput(device)
+            }
+        }
         let engine = AVAudioEngine()
         let player = AVAudioPlayerNode()
         let format = engine.mainMixerNode.outputFormat(forBus: 0)
@@ -32,7 +56,7 @@ public final class SilentOutputStream: LocalAudioStream {
         } catch {
             return
         }
-        player.scheduleBuffer(buffer, at: nil, options: .loops)
+        player.scheduleBuffer(buffer, at: nil, options: .loops, completionHandler: nil)
         player.play()
         self.engine = engine
     }
@@ -40,5 +64,50 @@ public final class SilentOutputStream: LocalAudioStream {
     public func stop() {
         engine?.stop()
         engine = nil
+    }
+
+    /// Core Audio names a Bluetooth output after its address, as in `78-2B-64-35-F4-55:output`.
+    nonisolated static func outputUID(forHeadset address: String) -> String {
+        address.uppercased().replacingOccurrences(of: ":", with: "-") + ":output"
+    }
+
+    private static func makeDefaultOutput(_ device: AudioObjectID) {
+        var device = device
+        var property = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        AudioObjectSetPropertyData(
+            AudioObjectID(kAudioObjectSystemObject), &property, 0, nil,
+            UInt32(MemoryLayout<AudioObjectID>.size), &device
+        )
+    }
+
+    static func outputDevice(_ address: String) -> AudioObjectID? {
+        let wanted = outputUID(forHeadset: address)
+        var property = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyDevices,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(system, &property, 0, nil, &size) == noErr else { return nil }
+        var devices = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(system, &property, 0, nil, &size, &devices) == noErr else { return nil }
+        return devices.first { device in
+            var uidProperty = AudioObjectPropertyAddress(
+                mSelector: kAudioDevicePropertyDeviceUID,
+                mScope: kAudioObjectPropertyScopeGlobal,
+                mElement: kAudioObjectPropertyElementMain
+            )
+            var uid: Unmanaged<CFString>?
+            var uidSize = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+            guard AudioObjectGetPropertyData(device, &uidProperty, 0, nil, &uidSize, &uid) == noErr,
+                let uid
+            else { return false }
+            return uid.takeRetainedValue() as String == wanted
+        }
     }
 }

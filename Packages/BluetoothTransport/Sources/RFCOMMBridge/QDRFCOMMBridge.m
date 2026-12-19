@@ -135,6 +135,10 @@
         _name = [device.name copy] ?: @"";
         _address = [device.addressString copy] ?: @"";
         _isConnected = device.isConnected;
+        IOBluetoothSDPServiceRecord *deviceID =
+            [device getServiceRecordForUUID:[IOBluetoothSDPUUID uuid16:kBluetoothSDPUUID16ServiceClassPnPInformation]];
+        _vendorID = [[deviceID getAttributeDataElement:0x0201] getNumberValue].unsignedShortValue;
+        _productID = [[deviceID getAttributeDataElement:0x0202] getNumberValue].unsignedShortValue;
     }
     return self;
 }
@@ -176,6 +180,19 @@ BOOL QDBluetoothIsPoweredOn(void) {
 
 NSString *QDBluetoothHostAddress(void) {
     return IOBluetoothHostController.defaultController.addressAsString;
+}
+
+BOOL QDReconnectDevice(NSString *address) {
+    IOBluetoothDevice *device = [IOBluetoothDevice deviceWithAddressString:address];
+    if (device == nil) {
+        return NO;
+    }
+    [device closeConnection];
+    // Closing finishes later. Opening before that is ignored, and the link then drops.
+    for (int i = 0; i < 40 && device.isConnected; i++) {
+        [NSThread sleepForTimeInterval:0.25];
+    }
+    return [device openConnection] == kIOReturnSuccess;
 }
 
 NSArray<QDPairedDevice *> *QDPairedDevices(void) {

@@ -30,7 +30,16 @@ struct MainWindow: View {
     }
 
     private var deviceSections: [DeviceSection] {
-        controller?.capabilities.sections ?? []
+        var sections = controller?.capabilities.sections ?? []
+        if usesMacEqualizer, let index = sections.firstIndex(of: .device) {
+            sections.insert(.sound, at: index)
+        }
+        return sections
+    }
+
+    /// Headphones without an equalizer can use the Mac's, if the user turned it on.
+    private var usesMacEqualizer: Bool {
+        controller?.capabilities.equalizer == nil && app.macEqualizer.isEnabled
     }
 
     private var allSections: [WindowSection] {
@@ -172,11 +181,15 @@ struct MainWindow: View {
             case .listening:
                 ListeningSection(controller: controller, isCompact: isCompact)
             case .sound:
-                SoundSection(controller: controller, presets: app.presets)
+                if controller.capabilities.equalizer != nil {
+                    SoundSection(controller: controller, presets: app.presets)
+                } else {
+                    MacEqualizerSection(model: app.macEqualizer)
+                }
             case .sources:
                 SourcesSection(controller: controller)
             case .device:
-                DeviceInfoSection(controller: controller)
+                DeviceInfoSection(controller: controller, macEqualizer: app.macEqualizer)
             }
         }
         .disabled(controller.phase != .connected)

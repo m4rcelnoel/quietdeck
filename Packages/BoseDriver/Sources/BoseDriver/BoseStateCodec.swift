@@ -33,6 +33,26 @@ enum BoseStateCodec {
         ListeningMode(id: "cinema", name: "Cinema", kind: .cinema),
     ]
 
+    /// `[1.6]` on the QC35. The value 2 (wind) is left out, because the QC35 II's
+    /// support mask `0b` doesn't list it.
+    static let noiseReductionModes = [
+        ListeningMode(id: "high", name: "High", kind: .quiet),
+        ListeningMode(id: "low", name: "Low", kind: .other),
+        ListeningMode(id: "off", name: "Off", kind: .other),
+    ]
+
+    private static let noiseReductionValues: [ListeningMode.ID: UInt8] = ["off": 0, "high": 1, "low": 3]
+
+    static func noiseReductionValue(for id: ListeningMode.ID) -> UInt8? {
+        noiseReductionValues[id]
+    }
+
+    /// `[value, support mask]`
+    static func noiseReductionMode(_ payload: [UInt8]) -> ListeningModeSelection? {
+        guard let value = payload.first else { return nil }
+        return noiseReductionValues.first { $0.value == value }.map { .preset($0.key) } ?? .custom
+    }
+
     static let bands = [
         EqualizerBand(id: 0, name: "Bass"),
         EqualizerBand(id: 1, name: "Mid"),

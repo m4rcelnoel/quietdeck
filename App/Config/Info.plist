@@ -28,6 +28,8 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 m4rcelnoel</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>QuietDeck runs this Mac's audio through its equalizer on the way to your headphones, if you turn that on.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>QuietDeck connects to your headphones over Bluetooth to read their status and change their settings.</string>
 	<key>SUAllowsPackageUpdates</key>
