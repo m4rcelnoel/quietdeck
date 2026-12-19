@@ -13,6 +13,8 @@ final class SimulatedHeadset: Sendable {
         var refused: Set<BMAPAddress> = []
         var paused = false
         var connectRequest: [UInt8]?
+        /// Set to behave like a QC35 II: `[1.6]` noise reduction, no block 31.
+        var noiseReduction: UInt8?
     }
 
     static let thisMac: [UInt8] = [1, 1, 1, 1, 1, 1]
@@ -39,6 +41,9 @@ final class SimulatedHeadset: Sendable {
             return answer(.error, [5])
         }
         let isGet = request.operator == .get
+        if state.noiseReduction != nil {
+            return replyAsQC35(to: request, state: &state, answer: answer)
+        }
         switch (request.address.functionBlock, request.address.function) {
         case (0, 5):
             return answer(.status, Array("10.12.14+gde0210e".utf8))
@@ -94,6 +99,33 @@ final class SimulatedHeadset: Sendable {
             }
             state.active = Array(request.payload[1...])
             return answer(.result, [0x82] + state.active)
+        default:
+            return answer(.error, [4])
+        }
+    }
+
+    /// Recorded from a QC35 II on firmware 4.8.1. It doesn't answer `[1.7]` at all.
+    private func replyAsQC35(
+        to request: BMAPFrame, state: inout State, answer: (BMAPOperator, [UInt8]) -> BMAPFrame?
+    ) -> BMAPFrame? {
+        switch (request.address.functionBlock, request.address.function) {
+        case (0, 5):
+            return answer(.status, Array("4.8.1".utf8))
+        case (1, 2):
+            return answer(.status, [0] + Array("Der Doktor".utf8))
+        case (1, 6):
+            if request.operator != .get { state.noiseReduction = request.payload[0] }
+            return answer(.status, [state.noiseReduction ?? 0, 0x0B])
+        case (2, 2):
+            return answer(.status, [0x3C])
+        case (4, 4):
+            return answer(.status, [3] + Self.thisMac)
+        case (4, 5):
+            return answer(.status, request.payload + [3, 1, 3] + Array("This Mac".utf8))
+        case (5, 1):
+            return answer(.status, [0, 2, 1] + Self.thisMac)
+        case (31, _):
+            return answer(.error, [3])
         default:
             return answer(.error, [4])
         }

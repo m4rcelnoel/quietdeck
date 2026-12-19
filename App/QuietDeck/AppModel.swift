@@ -71,7 +71,9 @@ final class AppModel {
             guard connected == address else { return }
             Task { await session.deviceAppeared() }
         }
-        controller.localStream = SilentOutputStream()
+        controller.localStream = SilentOutputStream(headsetAddress: address) {
+            _ = await BluetoothDevices.reconnect(address: address)
+        }
         let notifier = notifier
         controller.onBatteryReading = { notifier.batteryChanged(percent: $0) }
         controller.onPhaseChange = { notifier.phaseChanged($0) }

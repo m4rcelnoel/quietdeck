@@ -30,6 +30,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly, copy) NSString *name;
 @property (nonatomic, readonly, copy) NSString *address;
 @property (nonatomic, readonly) BOOL isConnected;
+/// From the cached Device ID record, 0 if the device has none.
+@property (nonatomic, readonly) uint16_t vendorID;
+@property (nonatomic, readonly) uint16_t productID;
 
 @end
 
@@ -51,5 +54,9 @@ NSString *_Nullable QDBluetoothHostAddress(void);
 
 /// Returns the devices paired with this Mac.
 NSArray<QDPairedDevice *> *QDPairedDevices(void);
+
+/// Drops the link to a device and opens it again, so macOS sets up its audio once more.
+/// Blocks for seconds, so call it off the main thread. Returns whether the link came back.
+BOOL QDReconnectDevice(NSString *address);
 
 NS_ASSUME_NONNULL_END

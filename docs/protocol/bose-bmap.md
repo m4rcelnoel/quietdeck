@@ -134,3 +134,32 @@ Press and hold cycles only through modes marked as favorites. A mode outside the
 - `[1.2]` SETGET rename
 - Changes made in the official app while a session is open
 - Two Macs holding a BMAP session at the same time
+
+## QuietComfort 35 II
+
+| Property | Value |
+|---|---|
+| Bluetooth vendor and product ID | `0x009E`, `0x4020`, read from the cached Device ID record (SDP `0x1200`) |
+| Firmware | `4.8.1` from `[0.5]`; `[0.1]` reports BMAP `1.0.4` |
+| RFCOMM channel | 8 |
+
+The device can be renamed, so it's recognized by its product ID. All reads and writes below worked without authentication and without the `[0.1]` init request that reference code sends first.
+
+| Address | Result |
+|---|---|
+| `[1.2]` GET | `00` then UTF-8 name |
+| `[1.6]` GET | `[value, mask]`: 0 off, 1 high, 3 low; mask `0b` (no wind) |
+| `[1.6]` SETGET `[value]` | STATUS with the new value, then the same STATUS again unsolicited. Each level was set and read back, then restored |
+| `[2.2]` GET | One byte, the percentage |
+| `[4.4]`, `[4.5]`, `[5.1]` GET | Same layout as the QC Ultra 2 |
+| `[5.3]` START `[02]` | PROCESSING, then RESULT, with nothing playing |
+| `[4.1]` START `[00, mac]` | PROCESSING, then `[4.2]` RESULT for the device that was dropped and `[4.1]` RESULT once connected, after about 3 seconds. With this Mac and a phone connected, connecting a tablet dropped the phone. The first byte of `[4.4]` never showed `05` during the attempt, so the app waits for the device to appear instead |
+| `[1.7]` GET | No answer at all, so the driver never reads it |
+| `[4.12]` GET and START | Error 4, function not supported, with `[0x82, mac]`, `[00, mac]` and `[mac]` to a connected tablet. So sources can't be switched here either |
+| `[5.1]` START | Error 5 |
+| `[1.10]`, `[2.3]` GET | Error 4 |
+| Block 31 | Error 3, function block not supported |
+
+### Bringing audio here
+
+Pausing the phone with `[5.3]` and playing silence here moved the QC35 II to this Mac after 7 to 13 seconds, longer than the QC Ultra 2 takes. It only works while the headset is the Mac's audio output. Twice the Mac had no audio device for the headset, although macOS listed it as connected with A2DP but without HFP: once after the headset had reconnected the Mac by itself, once while the phone was playing. Dropping the link from the Mac and opening it again brought the audio device back. Another time the device was there, but the Mac's output was set to its speakers. QuietDeck now reconnects in the first case and selects the headset as output in the second.
