@@ -25,7 +25,8 @@ struct MenuBarPanel: View {
                 }
             } else {
                 UnavailableContent(app: app)
-                    .frame(minHeight: 200)
+                    // With less room, the longest translation loses its symbol.
+                    .frame(minHeight: 240)
             }
             footer
         }

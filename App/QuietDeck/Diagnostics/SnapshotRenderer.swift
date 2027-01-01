@@ -407,6 +407,7 @@
             let customized = await model(Fixtures.fullCapabilities, custom)
             let disconnected = await model(connect: false)
             let noDevice = AppModel(availability: .noDevice, controller: nil)
+            let bluetoothOff = AppModel(availability: .bluetoothOff, controller: nil)
 
             for appearance in [NSAppearance.Name.darkAqua, .aqua] {
                 let suffix = appearance == .aqua ? "light" : "dark"
@@ -418,6 +419,8 @@
             write(MainWindow(app: customized), "main-custom", 760, 600, .aqua, directory)
             write(MainWindow(app: full), "main-narrow", 460, 620, .darkAqua, directory)
             write(MenuBarPanel(app: disconnected), "panel-disconnected", 320, 420, .darkAqua, directory)
+            write(MenuBarPanel(app: noDevice), "panel-no-device", 320, 360, .darkAqua, directory)
+            write(MenuBarPanel(app: bluetoothOff), "panel-bluetooth-off", 320, 360, .darkAqua, directory)
             write(MainWindow(app: noDevice), "main-no-device", 760, 560, .aqua, directory)
             let sections: [(String, WindowSection)] = [
                 ("sound", .device(.sound)), ("sources", .device(.sources)), ("device", .device(.device)),
