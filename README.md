@@ -4,7 +4,7 @@ Control your headphones from the Mac menu bar, without the manufacturer's app.
 
 QuietDeck is a native macOS app that talks to headphones directly over Bluetooth. Switch listening modes, tune the equalizer, and move audio between your devices. Everything runs on your Mac: no account, no cloud and no tracking.
 
-The first supported device is the Bose QuietComfort Ultra Headphones (2nd Gen). The architecture is vendor-neutral, so other brands can be added as separate driver modules.
+The first supported device is the Bose QuietComfort Ultra Headphones (2nd Gen). The Bose QuietComfort 35 II also works, with its three noise cancelling levels, battery and audio sources. The architecture is vendor-neutral, so other brands can be added as separate driver modules.
 
 > QuietDeck is an independent, unofficial project by m4rcelnoel. It is not affiliated with, endorsed by or sponsored by Bose Corporation or any other headphone manufacturer. Bose and QuietComfort are trademarks of their respective owner, and product names are used only to describe compatibility.
 

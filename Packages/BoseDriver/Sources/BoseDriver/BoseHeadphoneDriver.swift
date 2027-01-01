@@ -2,7 +2,7 @@ import BMAPCodec
 import QuietDeckCore
 import TransportInterface
 
-/// Driver for the QC Ultra Headphones (2nd Gen).
+/// Driver for the QC Ultra Headphones (2nd Gen) and the QC35 (II).
 public actor BoseHeadphoneDriver: HeadphoneDriver {
     public static let descriptor = DriverDescriptor(
         id: "bose.qc-ultra-2",
@@ -10,10 +10,10 @@ public actor BoseHeadphoneDriver: HeadphoneDriver {
     )
 
     public static func match(_ device: DiscoveredDevice) -> DriverMatch? {
-        if device.productID == BoseDevices.qcUltra2ProductID {
+        if device.productID.flatMap(BoseModel.init(productID:)) != nil {
             return .vendorAndProduct
         }
-        return device.name.hasPrefix("Bose QC Ultra 2") ? .name : nil
+        return BoseModel(name: device.name) != nil ? .name : nil
     }
 
     /// Rename stays out until it has been verified on hardware.
@@ -30,6 +30,13 @@ public actor BoseHeadphoneDriver: HeadphoneDriver {
         multipoint: ToggleCapability()
     )
 
+    /// No equalizer, spatial audio or multipoint switch.
+    private static let qc35Capabilities = DeviceCapabilities(
+        listeningModes: ListeningModesCapability(modes: BoseStateCodec.noiseReductionModes),
+        battery: BatteryCapability(reportsCharging: false),
+        audioSources: AudioSourcesCapability(canSwitch: false, listsRememberedDevices: true, canConnect: true)
+    )
+
     public nonisolated let events: AsyncStream<DeviceEvent>
     public nonisolated let client: BMAPClient
     public nonisolated var rawConsole: (any RawFrameConsole)? { console }
@@ -38,7 +45,8 @@ public actor BoseHeadphoneDriver: HeadphoneDriver {
     private let continuation: AsyncStream<DeviceEvent>.Continuation
     private let transport: any ByteTransport
 
-    private var storedCapabilities = BoseHeadphoneDriver.allCapabilities
+    private let model: BoseModel
+    private var storedCapabilities: DeviceCapabilities
     private var state = DeviceState()
     private var audio: BoseAudioSettings?
     /// Name and firmware only change between connections, so polling doesn't read them.
@@ -49,6 +57,8 @@ public actor BoseHeadphoneDriver: HeadphoneDriver {
 
     public init(device: DiscoveredDevice, transport: any ByteTransport) {
         self.transport = transport
+        model = BoseModel(device) ?? .qcUltra2
+        storedCapabilities = model == .qc35 ? Self.qc35Capabilities : Self.allCapabilities
         client = BMAPClient(transport: transport)
         console = BoseRawConsole(client: client)
         (events, continuation) = AsyncStream.makeStream(of: DeviceEvent.self)
@@ -84,13 +94,21 @@ public actor BoseHeadphoneDriver: HeadphoneDriver {
         next.battery = (try await read(BoseAddress.batteryLevel))
             .flatMap(BoseStateCodec.batteryPercent)
             .map { BatteryStatus(percent: $0) }
-        next.mode = (try await read(BoseAddress.currentMode)).flatMap(BoseStateCodec.mode)
-        next.equalizer = (try await read(BoseAddress.equalizer)).flatMap(BoseStateCodec.equalizer)
-        next.multipoint = (try await read(BoseAddress.multipoint)).flatMap(BoseStateCodec.multipoint)
+        switch model {
+        case .qcUltra2:
+            next.mode = (try await read(BoseAddress.currentMode)).flatMap(BoseStateCodec.mode)
+            next.equalizer = (try await read(BoseAddress.equalizer)).flatMap(BoseStateCodec.equalizer)
+            next.multipoint = (try await read(BoseAddress.multipoint)).flatMap(BoseStateCodec.multipoint)
+        case .qc35:
+            // Not reading the equalizer matters: the QC35 doesn't answer `[1.7]` at all.
+            next.mode = (try await read(BoseAddress.noiseReduction)).flatMap(BoseStateCodec.noiseReductionMode)
+        }
         next.sources = try await readSources()
 
-        audio = (try await read(BoseAddress.audioSettings)).flatMap(BoseStateCodec.audioSettings)
-        apply(audio, to: &next)
+        if model == .qcUltra2 {
+            audio = (try await read(BoseAddress.audioSettings)).flatMap(BoseStateCodec.audioSettings)
+            apply(audio, to: &next)
+        }
 
         // A command that ran meanwhile may have changed values read before it.
         if commandCount == started {
@@ -113,6 +131,11 @@ public actor BoseHeadphoneDriver: HeadphoneDriver {
 
     private func execute(_ command: DeviceCommand) async throws {
         switch command {
+        case .setMode(let id) where model == .qc35:
+            guard let value = BoseStateCodec.noiseReductionValue(for: id) else { throw DriverError.unsupported }
+            let response = try await request(BoseAddress.noiseReduction, .setGet, [value])
+            state.mode = BoseStateCodec.noiseReductionMode(response.payload) ?? .preset(id)
+
         case .setMode(let id):
             guard let index = BoseStateCodec.modeIndex(for: id) else { throw DriverError.unsupported }
             let response = try await request(BoseAddress.currentMode, .start, [index, 0])
@@ -281,6 +304,9 @@ public actor BoseHeadphoneDriver: HeadphoneDriver {
     private func handleUnsolicited(_ frame: BMAPFrame) {
         guard frame.operator == .status else { return }
         switch frame.address {
+        case BoseAddress.noiseReduction where model == .qc35:
+            // The QC35 also sends a second copy of each `[1.6]` answer.
+            state.mode = BoseStateCodec.noiseReductionMode(frame.payload) ?? state.mode
         case BoseAddress.currentMode:
             state.mode = BoseStateCodec.mode(frame.payload) ?? state.mode
         case BoseAddress.audioSettings:

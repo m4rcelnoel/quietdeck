@@ -88,14 +88,28 @@ public final class DeviceController {
             if let percent = confirmed.battery?.percent, percent != oldValue.battery?.percent {
                 onBatteryReading?(percent)
             }
+            // A device can still connect, or the audio arrive, after the attempt was given up on.
+            if let id = failedConnection, problem?.control == .connection,
+                let status = confirmed.sources?.sources.first(where: { $0.id == id })?.status, status != .remembered
+            {
+                problem = nil
+                failedConnection = nil
+            }
+            if problem?.control == .source, let local = localSourceID, confirmed.sources?.active?.id == local {
+                problem = nil
+            }
         }
     }
+    /// The source of the last failed connection attempt, so its problem can go away.
+    private var failedConnection: AudioSource.ID?
     private var requests = Requests()
 
     private let driver: any HeadphoneDriver
     private let refreshInterval: Duration
     private let takeoverPause: Duration
-    private let takeoverAttempts = 6
+    /// How long a takeover may take, in pauses. The QC35 II needed up to 13 seconds,
+    /// after it had to move this Mac's output to the headset first.
+    private let takeoverPauses = 40
     private let connectPollInterval: Duration
     private let connectAttempts = 20
     private let schedulerConfiguration: CommandScheduler.Configuration
@@ -295,29 +309,41 @@ public final class DeviceController {
             // The attempt can still be running, so the outcome below decides.
         } catch {
             trace?("connect failed: \(error)")
+            failedConnection = id
             problem = Problem(control: .connection, kind: .failed)
             return
         }
 
         // The latest read decides, even if a change in the meantime kept it from the screen.
+        // A device can look connected while the attempt still runs, so the connecting flag
+        // has to be clear first. Some headsets never set it, so they get the whole wait.
         var latest = confirmed.sources
+        var sawConnecting = false
         for _ in 0..<connectAttempts {
             try? await Task.sleep(for: connectPollInterval)
             guard let state = await readState() else { continue }
             latest = state.sources
-            if state.sources?.isConnecting == false {
+            if state.sources?.isConnecting == true {
+                sawConnecting = true
+                continue
+            }
+            let status = state.sources?.sources.first { $0.id == id }?.status
+            if sawConnecting || (status != nil && status != .remembered) {
                 break
             }
         }
         let source = latest?.sources.first { $0.id == id }
         trace?("connect finished: \(String(describing: source?.status))")
         if source == nil || source?.status == .remembered {
+            failedConnection = id
             problem = Problem(control: .connection, kind: .failed)
         }
     }
 
+    /// Limited by time, because a read can take seconds while the headset changes over.
     private func waitUntilActive(_ id: AudioSource.ID) async -> Bool {
-        for _ in 0..<takeoverAttempts {
+        let deadline = ContinuousClock.now + takeoverPause * takeoverPauses
+        while ContinuousClock.now < deadline {
             if let state = await readState(), state.sources?.active?.id == id {
                 return true
             }

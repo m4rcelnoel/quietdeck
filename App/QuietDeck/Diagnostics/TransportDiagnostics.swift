@@ -206,7 +206,12 @@
                 await controller.disconnect()
                 return
             }
-            let other = original == "quiet" ? "aware" : "quiet"
+            let modes = controller.capabilities.listeningModes?.modes.map(\.id) ?? []
+            guard let other = modes.first(where: { $0 != original }) else {
+                log("SKIP the device offers no other mode")
+                await controller.disconnect()
+                return
+            }
             controller.selectMode(other)
             log("shown at once: \(controller.state.mode.map { "\($0)" } ?? "?")")
             try? await Task.sleep(for: .seconds(2))
@@ -214,12 +219,14 @@
                 "after 2 s: mode \(controller.state.mode.map { "\($0)" } ?? "?") noise \(controller.state.noiseLevel ?? -1)"
             )
 
-            controller.setNoiseLevel(5)
-            log("custom shown at once: \(controller.state.mode.map { "\($0)" } ?? "?")")
-            try? await Task.sleep(for: .seconds(2))
-            log(
-                "after 2 s: mode \(controller.state.mode.map { "\($0)" } ?? "?") noise \(controller.state.noiseLevel ?? -1)"
-            )
+            if controller.capabilities.noiseControl != nil {
+                controller.setNoiseLevel(5)
+                log("custom shown at once: \(controller.state.mode.map { "\($0)" } ?? "?")")
+                try? await Task.sleep(for: .seconds(2))
+                log(
+                    "after 2 s: mode \(controller.state.mode.map { "\($0)" } ?? "?") noise \(controller.state.noiseLevel ?? -1)"
+                )
+            }
 
             controller.selectMode(original)
             try? await Task.sleep(for: .seconds(2))
