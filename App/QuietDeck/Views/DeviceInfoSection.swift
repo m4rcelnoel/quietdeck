@@ -44,7 +44,7 @@ struct DeviceInfoSection: View {
             }
         }
 
-        if controller.capabilities.equalizer == nil, MacEqualizerModel.isSupported {
+        if macEqualizer.isAvailable {
             DeckGroup {
                 SwitchRow(
                     title: "Mac equalizer",

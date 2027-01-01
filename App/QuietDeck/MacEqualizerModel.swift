@@ -47,6 +47,11 @@ final class MacEqualizerModel {
             .flatMap { try? JSONDecoder().decode([String: Entry].self, from: $0) } ?? [:]
     }
 
+    /// Whether the current headphones can use it.
+    var isAvailable: Bool {
+        Self.isSupported && address != nil
+    }
+
     var isEnabled: Bool {
         entry.isEnabled
     }

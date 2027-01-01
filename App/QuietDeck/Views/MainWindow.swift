@@ -39,7 +39,7 @@ struct MainWindow: View {
 
     /// Headphones without an equalizer can use the Mac's, if the user turned it on.
     private var usesMacEqualizer: Bool {
-        controller?.capabilities.equalizer == nil && app.macEqualizer.isEnabled
+        app.macEqualizer.isAvailable && app.macEqualizer.isEnabled
     }
 
     private var allSections: [WindowSection] {

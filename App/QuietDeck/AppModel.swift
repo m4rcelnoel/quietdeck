@@ -68,7 +68,10 @@ final class AppModel {
         console.attach(driver.rawConsole)
 
         let address = device.address
-        macEqualizer.attach(address: address)
+        // Only for headphones without their own, so both never run at once.
+        if await driver.capabilities.equalizer == nil {
+            macEqualizer.attach(address: address)
+        }
         watcher = BluetoothConnectionWatcher { connected in
             guard connected == address else { return }
             Task { await session.deviceAppeared() }
