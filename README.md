@@ -75,6 +75,10 @@ Or open `QuietDeck.xcodeproj` and run the `QuietDeck` scheme. Debug builds use t
 | `Packages/HandoffKit` | Taking over audio output |
 | `Packages/QuietDeckTesting` | Mock driver, mock transport and fixtures |
 
+## Contributors
+
+Thanks to [blubfix](https://github.com/blubfix) for the Bose QuietComfort 35 II support and the Mac equalizer.
+
 ## Protocol references
 
 QuietDeck is an independent implementation. These projects were used as references for protocol behavior only, and no code was copied:

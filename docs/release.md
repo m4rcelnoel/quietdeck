@@ -68,3 +68,5 @@ The Release workflow can also be started by hand from `main`. It does everything
 ```sh
 gh workflow run Release --ref main
 ```
+
+The signed DMG stays on the run's page for 7 days, so it can be tested before the release. The repository is public, so anyone signed in to GitHub can download it. The build already carries the next version number, so Sparkle doesn't offer the final release over it: testers have to install that by hand.
