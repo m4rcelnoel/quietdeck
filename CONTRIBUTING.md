@@ -38,7 +38,7 @@ Use English and [Conventional Commits](https://www.conventionalcommits.org): `fe
 | Workflow | Runs on | Does |
 |---|---|---|
 | CI | Pushes to `staging`, pull requests to `main` | Lint, tests and a Debug build |
-| Release | Tags like `v0.2.0` on `main` | Tests, signs, notarizes and publishes a DMG and its update feed. Started by hand, it skips publishing |
+| Release | Tags like `v0.2.0` on `main` | Tests, signs, notarizes and publishes a DMG and its update feed. Started by hand, it skips publishing and keeps the DMG on the run's page for 7 days |
 
 macOS runners use GitHub's included minutes at a higher rate than Linux runners.
 
