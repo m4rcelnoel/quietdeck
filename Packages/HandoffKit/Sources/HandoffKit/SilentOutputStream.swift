@@ -84,7 +84,7 @@ public final class SilentOutputStream: LocalAudioStream {
         )
     }
 
-    private static func outputDevice(_ address: String) -> AudioObjectID? {
+    static func outputDevice(_ address: String) -> AudioObjectID? {
         let wanted = outputUID(forHeadset: address)
         var property = AudioObjectPropertyAddress(
             mSelector: kAudioHardwarePropertyDevices,

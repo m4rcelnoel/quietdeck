@@ -3,6 +3,7 @@ import SwiftUI
 
 struct DeviceInfoSection: View {
     let controller: DeviceController
+    let macEqualizer: MacEqualizerModel
 
     private var state: DeviceState {
         controller.state
@@ -40,6 +41,16 @@ struct DeviceInfoSection: View {
                 Spacer()
                 Text("Bluetooth")
                     .foregroundStyle(.secondary)
+            }
+        }
+
+        if controller.capabilities.equalizer == nil, MacEqualizerModel.isSupported {
+            DeckGroup {
+                SwitchRow(
+                    title: "Mac equalizer",
+                    detail: "These headphones have no equalizer. This Mac can adjust their sound instead.",
+                    isOn: Binding(get: { macEqualizer.isEnabled }, set: { macEqualizer.setEnabled($0) })
+                )
             }
         }
     }

@@ -3,6 +3,7 @@
     import BluetoothTransport
     import BoseDriver
     import Foundation
+    import HandoffKit
     import QuietDeckCore
     import UserNotifications
 
@@ -44,6 +45,14 @@
             if let values = arguments.first(where: { $0.hasPrefix("--set-eq=") }) {
                 Task {
                     await setEqualizer(values.dropFirst("--set-eq=".count).split(separator: ",").compactMap { Int($0) })
+                    log("DONE")
+                    exit(0)
+                }
+                return true
+            }
+            if let argument = arguments.first(where: { $0.hasPrefix("--mac-equalizer=") }) {
+                Task {
+                    await runMacEqualizer(address: String(argument.dropFirst("--mac-equalizer=".count)))
                     log("DONE")
                     exit(0)
                 }
@@ -189,6 +198,30 @@
             )
             await controller.disconnect()
             try? await Task.sleep(for: .milliseconds(100))
+        }
+
+        /// Follows the headphones with a bass boost for ten seconds and logs what reaches the
+        /// equalizer each second.
+        @MainActor
+        private static func runMacEqualizer(address: String) async {
+            guard #available(macOS 14.2, *) else {
+                log("SKIP needs macOS 14.2")
+                return
+            }
+            let equalizer = MacEqualizer(headsetAddress: address)
+            equalizer.onChange = {
+                log("running \(equalizer.isRunning) failure \(String(describing: equalizer.failure))")
+            }
+            equalizer.follow()
+            equalizer.setGain(12, band: 0)
+            equalizer.setGain(12, band: 1)
+            for _ in 0..<10 {
+                debugInputEnergy = 0
+                try? await Task.sleep(for: .seconds(1))
+                log("input energy \(debugInputEnergy)")
+            }
+            equalizer.unfollow()
+            log("stopped")
         }
 
         private static func runAppCheck() async {
