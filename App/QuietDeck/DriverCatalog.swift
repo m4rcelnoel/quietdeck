@@ -6,13 +6,17 @@ import QuietDeckCore
 enum DriverCatalog {
     static let registry = DriverRegistry(drivers: [BoseHeadphoneDriver.self])
 
-    /// The first paired device a driver recognizes.
+    /// A paired device a driver recognizes. With several, one that is connected comes first.
     static func firstSupportedDevice() async -> DiscoveredDevice? {
-        await BluetoothDevices.paired()
-            .map {
-                DiscoveredDevice(name: $0.name, address: $0.address, vendorID: $0.vendorID, productID: $0.productID)
-            }
-            .first { registry.driverType(for: $0) != nil }
+        let supported = await BluetoothDevices.paired().filter { registry.driverType(for: discovered($0)) != nil }
+        // The system's connection state can be stale, so it only decides the order.
+        return (supported.first(where: \.reportedConnected) ?? supported.first).map(discovered)
+    }
+
+    static func discovered(_ paired: PairedBluetoothDevice) -> DiscoveredDevice {
+        DiscoveredDevice(
+            name: paired.name, address: paired.address, vendorID: paired.vendorID, productID: paired.productID
+        )
     }
 
     static func session(for device: DiscoveredDevice) -> RFCOMMSession {

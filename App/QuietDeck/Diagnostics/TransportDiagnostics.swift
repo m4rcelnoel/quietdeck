@@ -264,7 +264,7 @@
             controller.selectMode(original)
             try? await Task.sleep(for: .seconds(2))
             await controller.refresh()
-            let restored = controller.state.mode == .preset(original)
+            let restored = controller.isResponding && controller.state.mode == .preset(original)
             log("\(restored ? "PASS restored" : "FAIL not restored") problem \(String(describing: controller.problem))")
             await controller.disconnect()
             try? await Task.sleep(for: .milliseconds(100))
@@ -276,7 +276,7 @@
                 log("FAIL no matching headset is paired")
                 return
             }
-            let device = DiscoveredDevice(name: paired.name, address: paired.address)
+            let device = DriverCatalog.discovered(paired)
             let session = DriverCatalog.session(for: device)
             guard let driver = DriverCatalog.registry.makeDriver(for: device, transport: session) else {
                 log("FAIL no driver")
