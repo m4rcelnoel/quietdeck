@@ -7,6 +7,8 @@ import QuietDeckCore
 @MainActor
 public final class SilentOutputStream: LocalAudioStream {
     private var engine: AVAudioEngine?
+    /// Changes with every start and stop, so a start that had to wait knows it's outdated.
+    private var generation = 0
     private nonisolated let headsetAddress: String?
     private nonisolated let reconnectHeadset: (@Sendable () async -> Void)?
 
@@ -21,13 +23,16 @@ public final class SilentOutputStream: LocalAudioStream {
 
     public func start() async {
         guard engine == nil else { return }
+        generation += 1
+        let current = generation
         if let headsetAddress {
             if let reconnectHeadset, Self.outputDevice(headsetAddress) == nil {
                 await reconnectHeadset()
                 // macOS adds the audio device a moment after the link is back.
-                for _ in 0..<40 where Self.outputDevice(headsetAddress) == nil {
+                for _ in 0..<40 where current == generation && Self.outputDevice(headsetAddress) == nil {
                     try? await Task.sleep(for: .milliseconds(250))
                 }
+                guard current == generation else { return }
             }
             // Silence on another output doesn't reach the headset. Moving the output there
             // is also what bringing audio here means.
@@ -61,7 +66,12 @@ public final class SilentOutputStream: LocalAudioStream {
         self.engine = engine
     }
 
+    var isPlaying: Bool {
+        engine != nil
+    }
+
     public func stop() {
+        generation += 1
         engine?.stop()
         engine = nil
     }
