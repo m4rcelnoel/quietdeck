@@ -73,7 +73,9 @@ public final class DeviceController {
     /// False while connected but the last read failed, so the values shown may be old.
     public private(set) var isResponding = true
     public private(set) var capabilities: DeviceCapabilities
-    public private(set) var problem: Problem?
+    public private(set) var problem: Problem? {
+        didSet { lateOutcome = nil }
+    }
     /// The source that is this computer, if known.
     public var localSourceID: AudioSource.ID?
     /// Plays silence here, which is how this computer takes over from another source.
@@ -89,19 +91,26 @@ public final class DeviceController {
                 onBatteryReading?(percent)
             }
             // A device can still connect, or the audio arrive, after the attempt was given up on.
-            if let id = failedConnection, problem?.control == .connection,
-                let status = confirmed.sources?.sources.first(where: { $0.id == id })?.status, status != .remembered
-            {
-                problem = nil
-                failedConnection = nil
-            }
-            if problem?.control == .source, let local = localSourceID, confirmed.sources?.active?.id == local {
-                problem = nil
+            switch lateOutcome {
+            case .connected(let id):
+                let status = confirmed.sources?.sources.first { $0.id == id }?.status
+                if let status, status != .remembered { problem = nil }
+            case .active(let id):
+                if confirmed.sources?.active?.id == id { problem = nil }
+            case nil:
+                break
             }
         }
     }
-    /// The source of the last failed connection attempt, so its problem can go away.
-    private var failedConnection: AudioSource.ID?
+    private enum LateOutcome {
+        case connected(AudioSource.ID)
+        case active(AudioSource.ID)
+    }
+
+    /// What would still solve the current problem. Every new problem clears it, so set it after.
+    private var lateOutcome: LateOutcome?
+    /// A takeover may drop the link to restore the audio device, and goes on after that.
+    private var isTakingOver = false
     private var requests = Requests()
 
     private let driver: any HeadphoneDriver
@@ -271,7 +280,11 @@ public final class DeviceController {
         problem = nil
         changeGeneration += 1
         switchingSource = local
-        defer { switchingSource = nil }
+        isTakingOver = true
+        defer {
+            switchingSource = nil
+            isTakingOver = false
+        }
 
         do {
             try await driver.perform(.pausePlayback)
@@ -280,6 +293,7 @@ public final class DeviceController {
         } catch {
             trace?("pause failed: \(error)")
             problem = Problem(control: .source, kind: .failed)
+            lateOutcome = .active(local)
             return
         }
         try? await Task.sleep(for: takeoverPause)
@@ -290,6 +304,7 @@ public final class DeviceController {
         trace?("bring audio here finished: \(arrived)")
         if !arrived {
             problem = Problem(control: .source, kind: .failed)
+            lateOutcome = .active(local)
         }
     }
 
@@ -309,8 +324,8 @@ public final class DeviceController {
             // The attempt can still be running, so the outcome below decides.
         } catch {
             trace?("connect failed: \(error)")
-            failedConnection = id
             problem = Problem(control: .connection, kind: .failed)
+            lateOutcome = .connected(id)
             return
         }
 
@@ -335,8 +350,8 @@ public final class DeviceController {
         let source = latest?.sources.first { $0.id == id }
         trace?("connect finished: \(String(describing: source?.status))")
         if source == nil || source?.status == .remembered {
-            failedConnection = id
             problem = Problem(control: .connection, kind: .failed)
+            lateOutcome = .connected(id)
         }
     }
 
@@ -476,7 +491,9 @@ public final class DeviceController {
     private func discardPendingWork() {
         scheduler.cancelAll()
         requests = Requests()
-        switchingSource = nil
+        if !isTakingOver {
+            switchingSource = nil
+        }
     }
 
     private func startPolling() {

@@ -358,6 +358,38 @@ private actor FakeStream: LocalAudioStream {
         #expect(controller.problem == nil)
     }
 
+    /// A failed switch away from this Mac leaves it active, which doesn't solve the problem.
+    @Test func aFailedSwitchStaysReportedWhileThisMacIsActive() async {
+        let (controller, driver) = await setUp()
+        await takeOver(driver).start()
+        await controller.refresh()
+        await driver.failNext(with: .authenticationRequired)
+        controller.switchSource(to: other)
+        #expect(await eventually { controller.problem != nil })
+        await controller.refresh()
+        #expect(controller.state.sources?.active?.id == local)
+        #expect(controller.problem == .init(control: .source, kind: .notAvailable))
+    }
+
+    /// Restoring the audio device drops the link while the takeover still runs.
+    @Test func aLinkDroppedDuringATakeoverDoesNotAllowASecondOne() async {
+        let (controller, driver) = await setUp()
+        let arrive = takeOver(driver)
+        let stream = FakeStream { [local] in
+            await driver.simulateConnection(.connecting)
+            _ = await eventually { await controller.phase == .connecting }
+            #expect(await controller.switchingSource == local)
+            await controller.bringAudioHere()
+            await driver.simulateConnection(.connected)
+            await arrive.start()
+        }
+        controller.localStream = stream
+        await controller.bringAudioHere()
+        #expect(await stream.startCount == 1)
+        #expect(controller.switchingSource == nil)
+        #expect(controller.problem == nil)
+    }
+
     @Test func aFailedPauseStopsEarly() async {
         let (controller, driver) = await setUp()
         let stream = takeOver(driver)
