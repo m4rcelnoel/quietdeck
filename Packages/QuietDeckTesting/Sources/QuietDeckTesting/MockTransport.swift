@@ -15,6 +15,7 @@ public actor MockTransport: ByteTransport {
     public private(set) var isOpen = false
     public private(set) var openCount = 0
     public private(set) var sent: [[UInt8]] = []
+    public private(set) var reopenCount = 0
 
     private var failNextOpen = false
     private var failNextSend = false
@@ -40,6 +41,13 @@ public actor MockTransport: ByteTransport {
     public func close() async {
         isOpen = false
         lifecycleContinuation.yield(.closed)
+    }
+
+    public func reopen() async {
+        guard isOpen else { return }
+        reopenCount += 1
+        lifecycleContinuation.yield(.lost)
+        lifecycleContinuation.yield(.opened)
     }
 
     public func send(_ bytes: [UInt8]) async throws {

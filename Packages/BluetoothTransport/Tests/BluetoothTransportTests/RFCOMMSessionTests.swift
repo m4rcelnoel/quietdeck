@@ -189,6 +189,39 @@ private func nextEvents(_ session: RFCOMMSession, count: Int) async -> [Transpor
         }
     }
 
+    @Test func reopenReplacesTheLink() async throws {
+        let factory = LinkFactory()
+        let session = RFCOMMSession(configuration: fast(), makeLink: factory.make)
+        try await session.open()
+        await session.reopen()
+        #expect(await nextEvents(session, count: 3) == [.opened, .lost, .opened])
+        #expect(factory.links.count == 2)
+        #expect(await factory.links[0].closeCount >= 1)
+        try await session.send([7])
+        #expect(await factory.links[1].written == [[7]])
+    }
+
+    @Test func reopenIgnoresDataFromTheOldLink() async throws {
+        let factory = LinkFactory()
+        let session = RFCOMMSession(configuration: fast(), makeLink: factory.make)
+        try await session.open()
+        let old = factory.links[0]
+        await session.reopen()
+        _ = await nextEvents(session, count: 3)
+        await old.receive([1])
+        await factory.links[1].receive([2])
+        var incoming = session.incoming.makeAsyncIterator()
+        #expect(await incoming.next() == [2])
+    }
+
+    @Test func reopenDoesNothingWhenClosed() async throws {
+        let factory = LinkFactory()
+        let session = RFCOMMSession(configuration: fast(), makeLink: factory.make)
+        await session.reopen()
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(factory.links.isEmpty)
+    }
+
     @Test func reconnectsAfterALostConnection() async throws {
         let factory = LinkFactory()
         let session = RFCOMMSession(configuration: fast(), makeLink: factory.make)

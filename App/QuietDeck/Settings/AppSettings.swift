@@ -7,6 +7,11 @@ struct KeyCombo: Codable, Equatable {
     var keyCode: UInt32
     var modifiers: UInt32
     var display: String
+
+    /// True for the same keys, whatever the stored label says.
+    func usesSameKeys(as other: KeyCombo) -> Bool {
+        keyCode == other.keyCode && modifiers == other.modifiers
+    }
 }
 
 enum ShortcutAction: String, CaseIterable, Codable, Identifiable {

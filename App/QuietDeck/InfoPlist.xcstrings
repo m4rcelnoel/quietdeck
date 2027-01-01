@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "NSAudioCaptureUsageDescription": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QuietDeck leitet den Ton dieses Macs durch seinen Equalizer zu deinem Kopfhörer, wenn du das einschaltest."
+          }
+        }
+      }
+    },
     "NSBluetoothAlwaysUsageDescription": {
       "localizations": {
         "de": {
@@ -17,16 +27,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "© 2026 m4rcelnoel"
-          }
-        }
-      }
-    },
-    "NSLocalNetworkUsageDescription": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "QuietDeck findet deine anderen Macs im lokalen Netzwerk, damit du Audio zwischen ihnen senden kannst."
           }
         }
       }

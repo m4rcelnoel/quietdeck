@@ -3,6 +3,7 @@
     import BluetoothTransport
     import BoseDriver
     import Foundation
+    import HandoffKit
     import QuietDeckCore
     import UserNotifications
 
@@ -44,6 +45,14 @@
             if let values = arguments.first(where: { $0.hasPrefix("--set-eq=") }) {
                 Task {
                     await setEqualizer(values.dropFirst("--set-eq=".count).split(separator: ",").compactMap { Int($0) })
+                    log("DONE")
+                    exit(0)
+                }
+                return true
+            }
+            if let argument = arguments.first(where: { $0.hasPrefix("--mac-equalizer=") }) {
+                Task {
+                    await runMacEqualizer(address: String(argument.dropFirst("--mac-equalizer=".count)))
                     log("DONE")
                     exit(0)
                 }
@@ -191,6 +200,30 @@
             try? await Task.sleep(for: .milliseconds(100))
         }
 
+        /// Follows the headphones with a bass boost for ten seconds and logs what reaches the
+        /// equalizer each second.
+        @MainActor
+        private static func runMacEqualizer(address: String) async {
+            guard #available(macOS 14.2, *) else {
+                log("SKIP needs macOS 14.2")
+                return
+            }
+            let equalizer = MacEqualizer(headsetAddress: address)
+            equalizer.onChange = {
+                log("running \(equalizer.isRunning) failure \(String(describing: equalizer.failure))")
+            }
+            equalizer.follow()
+            equalizer.setGain(12, band: 0)
+            equalizer.setGain(12, band: 1)
+            for _ in 0..<10 {
+                debugInputEnergy = 0
+                try? await Task.sleep(for: .seconds(1))
+                log("input energy \(debugInputEnergy)")
+            }
+            equalizer.unfollow()
+            log("stopped")
+        }
+
         private static func runAppCheck() async {
             let app = AppModel()
             await app.start()
@@ -206,7 +239,12 @@
                 await controller.disconnect()
                 return
             }
-            let other = original == "quiet" ? "aware" : "quiet"
+            let modes = controller.capabilities.listeningModes?.modes.map(\.id) ?? []
+            guard let other = modes.first(where: { $0 != original }) else {
+                log("SKIP the device offers no other mode")
+                await controller.disconnect()
+                return
+            }
             controller.selectMode(other)
             log("shown at once: \(controller.state.mode.map { "\($0)" } ?? "?")")
             try? await Task.sleep(for: .seconds(2))
@@ -214,17 +252,19 @@
                 "after 2 s: mode \(controller.state.mode.map { "\($0)" } ?? "?") noise \(controller.state.noiseLevel ?? -1)"
             )
 
-            controller.setNoiseLevel(5)
-            log("custom shown at once: \(controller.state.mode.map { "\($0)" } ?? "?")")
-            try? await Task.sleep(for: .seconds(2))
-            log(
-                "after 2 s: mode \(controller.state.mode.map { "\($0)" } ?? "?") noise \(controller.state.noiseLevel ?? -1)"
-            )
+            if controller.capabilities.noiseControl != nil {
+                controller.setNoiseLevel(5)
+                log("custom shown at once: \(controller.state.mode.map { "\($0)" } ?? "?")")
+                try? await Task.sleep(for: .seconds(2))
+                log(
+                    "after 2 s: mode \(controller.state.mode.map { "\($0)" } ?? "?") noise \(controller.state.noiseLevel ?? -1)"
+                )
+            }
 
             controller.selectMode(original)
             try? await Task.sleep(for: .seconds(2))
             await controller.refresh()
-            let restored = controller.state.mode == .preset(original)
+            let restored = controller.isResponding && controller.state.mode == .preset(original)
             log("\(restored ? "PASS restored" : "FAIL not restored") problem \(String(describing: controller.problem))")
             await controller.disconnect()
             try? await Task.sleep(for: .milliseconds(100))
@@ -236,7 +276,7 @@
                 log("FAIL no matching headset is paired")
                 return
             }
-            let device = DiscoveredDevice(name: paired.name, address: paired.address)
+            let device = DriverCatalog.discovered(paired)
             let session = DriverCatalog.session(for: device)
             guard let driver = DriverCatalog.registry.makeDriver(for: device, transport: session) else {
                 log("FAIL no driver")

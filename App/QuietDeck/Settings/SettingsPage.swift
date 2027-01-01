@@ -63,9 +63,18 @@ struct SettingsPage: View {
                 ForEach(ShortcutAction.allCases) { action in
                     if let title = title(for: action) {
                         DeckRow {
-                            Text(title)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(title)
+                                if GlobalShortcuts.shared.failed.contains(action) {
+                                    Text("macOS refused this shortcut, so it does nothing.")
+                                        .font(.caption)
+                                        .foregroundStyle(.orange)
+                                }
+                            }
                             Spacer()
-                            ShortcutRecorder(combo: binding(for: action))
+                            ShortcutRecorder(combo: binding(for: action)) { combo in
+                                isTaken(combo, by: action) ? "Another QuietDeck shortcut uses these keys." : nil
+                            }
                         }
                     }
                 }
@@ -112,6 +121,13 @@ struct SettingsPage: View {
             return index < modes.count ? LocalizedStringKey(modes[index].name) : nil
         }
         return action == .cycleMode ? "Next mode" : "Bring audio here"
+    }
+
+    /// Two actions on the same keys would leave one of them without effect.
+    private func isTaken(_ combo: KeyCombo, by action: ShortcutAction) -> Bool {
+        app.settings.shortcuts.contains { other, existing in
+            other != action && existing.usesSameKeys(as: combo)
+        }
     }
 
     private func binding(for action: ShortcutAction) -> Binding<KeyCombo?> {

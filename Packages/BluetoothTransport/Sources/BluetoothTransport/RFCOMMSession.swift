@@ -84,6 +84,18 @@ public actor RFCOMMSession: ByteTransport {
         try await link.write(bytes)
     }
 
+    /// Replaces a channel that stopped answering. Data still arriving from the old link
+    /// is ignored, and reconnection follows the usual delays.
+    public func reopen() async {
+        guard wantsConnection, let current = link else { return }
+        link = nil
+        generation += 1
+        await current.close()
+        beginCooldown()
+        lifecycleContinuation.yield(.lost)
+        startReconnecting()
+    }
+
     /// Tells the session its device just appeared, for example after a power cycle.
     public func deviceAppeared() {
         guard wantsConnection, link == nil, openTask == nil else { return }

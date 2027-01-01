@@ -81,6 +81,16 @@
         }
       }
     },
+    "Another QuietDeck shortcut uses these keys.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein anderes QuietDeck-Kürzel nutzt diese Tasten schon."
+          }
+        }
+      }
+    },
     "As JSON…": {
       "localizations": {
         "de": {
@@ -137,6 +147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bass"
+          }
+        }
+      }
+    },
+    "Bass boost": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bass verstärken"
           }
         }
       }
@@ -591,6 +611,16 @@
         }
       }
     },
+    "High": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoch"
+          }
+        }
+      }
+    },
     "Immersion": {
       "localizations": {
         "de": {
@@ -607,6 +637,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Immersives Audio"
+          }
+        }
+      }
+    },
+    "Include Control or Option, so other apps keep their shortcuts.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nimm Control oder Option dazu, damit andere Apps ihre Kürzel behalten."
           }
         }
       }
@@ -671,12 +711,52 @@
         }
       }
     },
+    "Loudness": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loudness"
+          }
+        }
+      }
+    },
+    "Low": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niedrig"
+          }
+        }
+      }
+    },
     "Low battery": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Akku niedrig"
+          }
+        }
+      }
+    },
+    "Mac equalizer": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac-Equalizer"
+          }
+        }
+      }
+    },
+    "macOS refused this shortcut, so it does nothing.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS hat dieses Kürzel abgelehnt, deshalb tut es nichts."
           }
         }
       }
@@ -777,6 +857,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nicht verbunden"
+          }
+        }
+      }
+    },
+    "Not responding": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reagiert nicht"
           }
         }
       }
@@ -1261,12 +1351,42 @@
         }
       }
     },
+    "The equalizer couldn't start. Allow QuietDeck to record system audio in System Settings.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Equalizer konnte nicht starten. Erlaube QuietDeck in den Systemeinstellungen, den Systemton aufzunehmen."
+          }
+        }
+      }
+    },
+    "These headphones have no equalizer. This Mac can adjust their sound instead.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Kopfhörer hat keinen Equalizer. Stattdessen kann dieser Mac den Klang anpassen."
+          }
+        }
+      }
+    },
     "This Mac": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Dieser Mac"
+          }
+        }
+      }
+    },
+    "This Mac's audio goes through the equalizer.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Ton dieses Macs läuft durch den Equalizer."
           }
         }
       }
@@ -1287,6 +1407,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Höhen"
+          }
+        }
+      }
+    },
+    "Treble boost": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Höhen verstärken"
           }
         }
       }
@@ -1361,6 +1491,16 @@
         }
       }
     },
+    "Voice": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stimme"
+          }
+        }
+      }
+    },
     "Welcome to QuietDeck": {
       "localizations": {
         "de": {
@@ -1397,6 +1537,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Windschutz"
+          }
+        }
+      }
+    },
+    "Works while the headphones are this Mac's sound output.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wirkt, solange der Kopfhörer die Tonausgabe dieses Macs ist."
           }
         }
       }

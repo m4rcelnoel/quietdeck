@@ -20,8 +20,9 @@ GitHub is the only server QuietDeck contacts, and only for updates. Automatic ch
 
 | Data | Purpose | Where | How long |
 |---|---|---|---|
-| Settings, equalizer presets, shortcuts | Remembering your choices | App container (`UserDefaults`) | Until deleted |
+| Settings, equalizer presets, shortcuts, and the headphones' Bluetooth address if you use the Mac equalizer | Remembering your choices | App container (`UserDefaults`) | Until deleted |
 | Bluetooth addresses and names of devices paired with the headphones | Showing and connecting sources | Memory only | While the app runs |
+| This Mac's audio, only if you turn on the Mac equalizer | Playing it filtered on the headphones | Memory only, never recorded or sent | While it plays |
 | Headphone state, such as battery and mode | Showing controls | Memory only | While the app runs |
 
 Notifications are created on this Mac and don't pass through any server.

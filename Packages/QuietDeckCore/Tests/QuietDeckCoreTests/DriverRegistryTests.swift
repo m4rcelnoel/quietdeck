@@ -9,6 +9,7 @@ private struct NullTransport: ByteTransport {
     func open() async throws {}
     func close() async {}
     func send(_ bytes: [UInt8]) async throws {}
+    func reopen() async {}
 }
 
 private protocol StubDriver: HeadphoneDriver {}

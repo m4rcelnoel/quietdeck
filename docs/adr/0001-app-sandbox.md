@@ -8,7 +8,9 @@ QuietDeck is distributed outside the Mac App Store, so App Sandbox is optional. 
 
 ## Decision
 
-Enable App Sandbox with the Bluetooth, network client and network server entitlements.
+Enable App Sandbox with the Bluetooth and network client entitlements. The network client entitlement is for update checks.
+
+The network server entitlement, `NSBonjourServices` and `NSLocalNetworkUsageDescription` stay out until Mac-to-Mac handoff exists, so the app holds no permission it doesn't use.
 
 ## Evidence
 

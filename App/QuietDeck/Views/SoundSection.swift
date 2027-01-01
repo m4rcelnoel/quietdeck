@@ -100,7 +100,7 @@ struct SoundSection: View {
     }
 }
 
-private struct VerticalBand: View {
+struct VerticalBand: View {
     private static let height: CGFloat = 190
 
     let band: EqualizerBand

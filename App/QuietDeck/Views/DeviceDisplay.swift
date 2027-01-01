@@ -44,7 +44,7 @@ extension DeviceController {
 
     var statusText: LocalizedStringKey {
         switch phase {
-        case .connected: return "Connected"
+        case .connected: return isResponding ? "Connected" : "Not responding"
         case .connecting: return "Connecting…"
         case .disconnected: return "Not connected"
         case .connectionFailed: return "Couldn't connect"

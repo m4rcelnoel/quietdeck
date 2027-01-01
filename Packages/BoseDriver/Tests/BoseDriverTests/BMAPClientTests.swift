@@ -11,10 +11,11 @@ private let batteryReply: [UInt8] = [0x02, 0x02, 0x03, 0x04, 0x50, 0xFF, 0xFF, 0
 
 private func makeClient(
     timeout: Duration = .seconds(5),
+    reopenAfterTimeouts: Int = 3,
     responder: (@Sendable ([UInt8]) -> [[UInt8]])? = nil
 ) async throws -> (BMAPClient, MockTransport) {
     let transport = MockTransport(responder: responder)
-    let client = BMAPClient(transport: transport, timeout: timeout)
+    let client = BMAPClient(transport: transport, timeout: timeout, reopenAfterTimeouts: reopenAfterTimeouts)
     await client.start()
     try await transport.open()
     return (client, transport)
@@ -25,6 +26,15 @@ private func request(_ address: BMAPAddress, _ op: BMAPOperator = .get) throws -
 }
 
 private let battery = BMAPAddress(functionBlock: 2, function: 2)
+
+/// Waits for a condition that depends on background work.
+private func eventually(_ condition: () async -> Bool) async -> Bool {
+    for _ in 0..<500 {
+        if await condition() { return true }
+        try? await Task.sleep(for: .milliseconds(2))
+    }
+    return false
+}
 
 @Suite(.timeLimit(.minutes(1))) struct BMAPClientTests {
     @Test func readsBattery() async throws {
@@ -108,6 +118,45 @@ private let battery = BMAPAddress(functionBlock: 2, function: 2)
         var unsolicited = client.unsolicited.makeAsyncIterator()
         await transport.deliver(batteryReply)
         #expect(await unsolicited.next()?.address == battery)
+    }
+
+    @Test func aStrayByteCostsAtMostOneRequest() async throws {
+        let (client, transport) = try await makeClient(timeout: .milliseconds(30)) { _ in [batteryReply] }
+        // The client resets its decoder on open, so wait until it has handled that.
+        var events = client.connectionEvents.makeAsyncIterator()
+        #expect(await events.next() == .opened)
+        await transport.deliver([0x00])
+        // The stray byte shifts the reply, so this one goes unanswered.
+        await #expect(throws: DriverError.timeout) {
+            try await client.readBatteryPercent()
+        }
+        #expect(try await client.readBatteryPercent() == 80)
+        #expect(try await client.readBatteryPercent() == 80)
+    }
+
+    @Test func repeatedTimeoutsReopenTheTransport() async throws {
+        let (client, transport) = try await makeClient(timeout: .milliseconds(20), reopenAfterTimeouts: 3)
+        for _ in 0..<2 {
+            await #expect(throws: DriverError.timeout) { try await client.transact(request(battery)) }
+        }
+        #expect(await transport.reopenCount == 0)
+        await #expect(throws: DriverError.timeout) { try await client.transact(request(battery)) }
+        #expect(await eventually { await transport.reopenCount == 1 })
+    }
+
+    @Test func anAnswerResetsTheTimeoutCount() async throws {
+        let (client, transport) = try await makeClient(timeout: .milliseconds(20), reopenAfterTimeouts: 3)
+        for _ in 0..<2 {
+            await #expect(throws: DriverError.timeout) { try await client.transact(request(battery)) }
+        }
+        await transport.setResponder { _ in [batteryReply] }
+        #expect(try await client.readBatteryPercent() == 80)
+        await transport.setResponder(nil)
+        for _ in 0..<2 {
+            await #expect(throws: DriverError.timeout) { try await client.transact(request(battery)) }
+        }
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(await transport.reopenCount == 0)
     }
 
     @Test func framesForOtherAddressesAreUnsolicited() async throws {

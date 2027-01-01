@@ -39,6 +39,24 @@ private func eventually(_ condition: () async -> Bool) async -> Bool {
         #expect(controller.capabilities == Fixtures.fullCapabilities)
     }
 
+    @Test func aFailedRefreshIsShownUntilTheDeviceAnswers() async {
+        let (controller, driver) = await connected()
+        #expect(controller.isResponding)
+        await driver.failNext(with: .timeout)
+        await controller.refresh()
+        #expect(controller.phase == .connected)
+        #expect(!controller.isResponding)
+        await controller.refresh()
+        #expect(controller.isResponding)
+    }
+
+    @Test func aRefreshDuringALostConnectionIsNotAFailure() async {
+        let (controller, driver) = await connected()
+        await driver.failNext(with: .notConnected)
+        await controller.refresh()
+        #expect(controller.isResponding)
+    }
+
     @Test func aFailedConnectionIsReported() async {
         let driver = MockDriver(capabilities: Fixtures.fullCapabilities, state: Fixtures.fullState)
         await driver.failNext(with: .busy)
@@ -329,6 +347,49 @@ private actor FakeStream: LocalAudioStream {
         #expect(await stream.stopCount == 1)
     }
 
+    /// The QC35 II sometimes moved to this Mac just after the wait ended.
+    @Test func aLateTakeoverClearsTheProblem() async {
+        let (controller, driver) = await setUp()
+        controller.localStream = FakeStream {}
+        await controller.bringAudioHere()
+        #expect(controller.problem == .init(control: .source, kind: .failed))
+        await takeOver(driver).start()
+        await controller.refresh()
+        #expect(controller.problem == nil)
+    }
+
+    /// A failed switch away from this Mac leaves it active, which doesn't solve the problem.
+    @Test func aFailedSwitchStaysReportedWhileThisMacIsActive() async {
+        let (controller, driver) = await setUp()
+        await takeOver(driver).start()
+        await controller.refresh()
+        await driver.failNext(with: .authenticationRequired)
+        controller.switchSource(to: other)
+        #expect(await eventually { controller.problem != nil })
+        await controller.refresh()
+        #expect(controller.state.sources?.active?.id == local)
+        #expect(controller.problem == .init(control: .source, kind: .notAvailable))
+    }
+
+    /// Restoring the audio device drops the link while the takeover still runs.
+    @Test func aLinkDroppedDuringATakeoverDoesNotAllowASecondOne() async {
+        let (controller, driver) = await setUp()
+        let arrive = takeOver(driver)
+        let stream = FakeStream { [local] in
+            await driver.simulateConnection(.connecting)
+            _ = await eventually { await controller.phase == .connecting }
+            #expect(await controller.switchingSource == local)
+            await controller.bringAudioHere()
+            await driver.simulateConnection(.connected)
+            await arrive.start()
+        }
+        controller.localStream = stream
+        await controller.bringAudioHere()
+        #expect(await stream.startCount == 1)
+        #expect(controller.switchingSource == nil)
+        #expect(controller.problem == nil)
+    }
+
     @Test func aFailedPauseStopsEarly() async {
         let (controller, driver) = await setUp()
         let stream = takeOver(driver)
@@ -390,6 +451,27 @@ private actor FakeStream: LocalAudioStream {
         #expect(controller.connectingSource == nil)
     }
 
+    /// The QC35 never sets the connecting flag and needs a few seconds.
+    @Test func waitsForAHeadsetThatDoesNotReportConnecting() async {
+        let (controller, driver) = await setUp()
+        await driver.failNext(with: .rejected(code: 13, reason: "unrecognized"))
+        let attempt = Task { await controller.connectSource(remembered) }
+        try? await Task.sleep(for: .milliseconds(3))
+        await driver.simulateSilentChange { [remembered] in $0.setStatus(.connected, of: remembered) }
+        await attempt.value
+        #expect(controller.problem == nil)
+    }
+
+    @Test func aLateConnectionClearsTheProblem() async {
+        let (controller, driver) = await setUp()
+        await driver.failNext(with: .rejected(code: 13, reason: "unrecognized"))
+        await controller.connectSource(remembered)
+        #expect(controller.problem == .init(control: .connection, kind: .failed))
+        await driver.simulateSilentChange { [remembered] in $0.setStatus(.connected, of: remembered) }
+        await controller.refresh()
+        #expect(controller.problem == nil)
+    }
+
     @Test func aLostSessionIsAProblem() async {
         let (controller, driver) = await setUp()
         await driver.failNext(with: .timeout)
@@ -432,5 +514,19 @@ private actor FakeStream: LocalAudioStream {
         let defaults = UserDefaults(suiteName: "test-\(UUID().uuidString)")!
         EqualizerPresetStore(defaults: defaults).save(name: "Warm", bands: bands)
         #expect(EqualizerPresetStore(defaults: defaults).presets.map(\.name) == ["Warm"])
+    }
+}
+
+extension DeviceState {
+    fileprivate mutating func setStatus(_ status: AudioSource.Status, of id: AudioSource.ID) {
+        guard let list = sources else { return }
+        sources = AudioSourceList(
+            sources: list.sources.map { source in
+                var source = source
+                if source.id == id { source.status = status }
+                return source
+            },
+            isConnecting: list.isConnecting
+        )
     }
 }

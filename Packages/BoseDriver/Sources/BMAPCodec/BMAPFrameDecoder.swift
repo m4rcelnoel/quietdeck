@@ -2,7 +2,8 @@
 ///
 /// RFCOMM delivers bytes in arbitrary chunks: one read can hold part of a frame or
 /// several frames. BMAP has no sync marker, so the decoder can't recover from lost
-/// bytes by itself. The session calls `reset()` whenever it reopens the channel.
+/// bytes by itself. The client calls `reset()` whenever the channel opens and whenever
+/// an answer doesn't arrive in time, which realigns the stream at the next frame.
 public struct BMAPFrameDecoder: Sendable {
     private var buffer: [UInt8] = []
 

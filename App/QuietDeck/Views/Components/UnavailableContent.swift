@@ -44,12 +44,21 @@ struct UnavailableContent: View {
         } description: {
             Text(detail)
         } actions: {
-            Button(settingsPane) {
-                if let url = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings") {
-                    NSWorkspace.shared.open(url)
-                }
+            // Side by side they are wider than the menu bar panel, which cuts off its content.
+            ViewThatFits(in: .horizontal) {
+                HStack { buttons(settingsPane) }.fixedSize()
+                VStack { buttons(settingsPane) }
             }
-            Button("Check again") { Task { await app.retry() } }
         }
+    }
+
+    @ViewBuilder
+    private func buttons(_ settingsPane: LocalizedStringKey) -> some View {
+        Button(settingsPane) {
+            if let url = URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings") {
+                NSWorkspace.shared.open(url)
+            }
+        }
+        Button("Check again") { Task { await app.retry() } }
     }
 }

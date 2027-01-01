@@ -32,16 +32,22 @@ public actor BMAPClient {
     private let connectionContinuation: AsyncStream<TransportEvent>.Continuation
     private let transport: any ByteTransport
     private let timeout: Duration
+    private let reopenAfterTimeouts: Int
     private let queue = TransactionQueue()
 
     private var decoder = BMAPFrameDecoder()
     private var pending: Pending?
     private var nextID = 0
+    /// Timeouts since the last answer. A channel that keeps missing answers is replaced.
+    private var consecutiveTimeouts = 0
     private var listeners: [Task<Void, Never>] = []
 
-    public init(transport: any ByteTransport, timeout: Duration = .seconds(8)) {
+    /// - Parameter reopenAfterTimeouts: After this many timeouts in a row, the transport
+    ///   is asked to reconnect, because the channel has stopped answering.
+    public init(transport: any ByteTransport, timeout: Duration = .seconds(8), reopenAfterTimeouts: Int = 3) {
         self.transport = transport
         self.timeout = timeout
+        self.reopenAfterTimeouts = max(1, reopenAfterTimeouts)
         (unsolicited, unsolicitedContinuation) = AsyncStream.makeStream(of: BMAPFrame.self)
         // Nothing has to read this, so old frames are dropped instead of piling up.
         (traffic, trafficContinuation) = AsyncStream.makeStream(
@@ -86,7 +92,7 @@ public actor BMAPClient {
             let timer = Task { [weak self] in
                 try? await Task.sleep(for: timeout)
                 guard !Task.isCancelled else { return }
-                await self?.finishPending(id: id, with: .failure(DriverError.timeout))
+                await self?.timedOut(id: id)
             }
             pending = Pending(
                 id: id, address: request.address, acceptsProcessing: acceptsProcessing,
@@ -119,11 +125,14 @@ public actor BMAPClient {
         }
         switch frame.operator {
         case .status, .result:
+            consecutiveTimeouts = 0
             finishPending(with: .success(frame))
         case .error:
+            consecutiveTimeouts = 0
             finishPending(with: .failure(Self.driverError(for: frame)))
         case .processing:
             // The device accepted the request. Normally the final answer follows.
+            consecutiveTimeouts = 0
             if pending?.acceptsProcessing == true {
                 finishPending(with: .success(frame))
             }
@@ -136,11 +145,26 @@ public actor BMAPClient {
         switch event {
         case .opened:
             decoder.reset()
+            consecutiveTimeouts = 0
         case .lost, .gaveUp, .closed:
             decoder.reset()
             finishPending(with: .failure(DriverError.notConnected))
         }
         connectionContinuation.yield(event)
+    }
+
+    /// BMAP has no sync marker, so a stray byte would shift every later frame. A missing
+    /// answer drops what the decoder holds, so the next frame starts clean.
+    private func timedOut(id: Int) {
+        guard pending?.id == id else { return }
+        decoder.reset()
+        consecutiveTimeouts += 1
+        finishPending(with: .failure(DriverError.timeout))
+        if consecutiveTimeouts >= reopenAfterTimeouts {
+            consecutiveTimeouts = 0
+            let transport = transport
+            Task { await transport.reopen() }
+        }
     }
 
     private func finishPending(id: Int, with result: Result<BMAPFrame, Error>) {

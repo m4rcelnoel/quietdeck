@@ -13,6 +13,10 @@ public protocol ByteTransport: Sendable {
     func open() async throws
     func close() async
     func send(_ bytes: [UInt8]) async throws
+
+    /// Drops the current connection and connects again, as if it had been lost.
+    /// Does nothing unless the transport is open. Reports `lost`, then `opened`.
+    func reopen() async
 }
 
 public enum TransportEvent: Sendable, Equatable {

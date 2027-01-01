@@ -28,12 +28,12 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 m4rcelnoel</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>QuietDeck runs this Mac's audio through its equalizer on the way to your headphones, if you turn that on.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>QuietDeck connects to your headphones over Bluetooth to read their status and change their settings.</string>
-	<key>NSBonjourServices</key>
-	<array>
-		<string>_quietdeck._tcp</string>
-	</array>
+	<key>SUAllowsPackageUpdates</key>
+	<false/>
 	<key>SUEnableAutomaticChecks</key>
 	<false/>
 	<key>SUEnableInstallerLauncherService</key>
@@ -42,7 +42,5 @@
 	<string>https://github.com/m4rcelnoel/quietdeck/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>$(SPARKLE_PUBLIC_KEY)</string>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>QuietDeck finds your other Macs on the local network so you can send audio between them.</string>
 </dict>
 </plist>

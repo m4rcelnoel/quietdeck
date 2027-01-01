@@ -1,20 +1,26 @@
 import AppKit
 import Carbon.HIToolbox
+import Observation
 
 /// System-wide hot keys. Carbon's API needs no Accessibility permission.
 @MainActor
+@Observable
 final class GlobalShortcuts {
     static let shared = GlobalShortcuts()
 
     private static let signature: OSType = 0x5144_4B31  // "QDK1"
 
-    private var references: [EventHotKeyRef] = []
-    private var actions: [UInt32: ShortcutAction] = [:]
-    private var isInstalled = false
+    /// Shortcuts the system refused. Another app holding the same keys doesn't count:
+    /// macOS accepts the same combination from several apps.
+    private(set) var failed: Set<ShortcutAction> = []
 
-    var handler: (ShortcutAction) -> Void = { _ in }
+    @ObservationIgnored private var references: [EventHotKeyRef] = []
+    @ObservationIgnored private var actions: [UInt32: ShortcutAction] = [:]
+    @ObservationIgnored private var isInstalled = false
 
-    /// Replaces all registered shortcuts.
+    @ObservationIgnored var handler: (ShortcutAction) -> Void = { _ in }
+
+    /// Replaces all registered shortcuts. Those the system refuses end up in `failed`.
     func register(_ shortcuts: [ShortcutAction: KeyCombo]) {
         installHandlerIfNeeded()
         for reference in references {
@@ -22,6 +28,7 @@ final class GlobalShortcuts {
         }
         references = []
         actions = [:]
+        var refused: Set<ShortcutAction> = []
 
         for (index, entry) in shortcuts.enumerated() {
             let id = UInt32(index + 1)
@@ -37,8 +44,11 @@ final class GlobalShortcuts {
             if status == noErr, let reference {
                 references.append(reference)
                 actions[id] = entry.key
+            } else {
+                refused.insert(entry.key)
             }
         }
+        failed = refused
     }
 
     private func installHandlerIfNeeded() {
@@ -72,11 +82,12 @@ final class GlobalShortcuts {
 }
 
 extension KeyCombo {
-    /// Builds a combination from a key press. A shortcut needs Command, Control or Option,
-    /// so that plain typing is never captured system-wide.
+    /// Builds a combination from a key press. A shortcut needs Control or Option. Plain
+    /// typing must never be captured system-wide, and Command alone, or with Shift, is
+    /// what other apps use for their menus, such as ⌘C.
     init?(event: NSEvent) {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        guard !flags.isDisjoint(with: [.command, .control, .option]) else { return nil }
+        guard !flags.isDisjoint(with: [.control, .option]) else { return nil }
 
         var modifiers: UInt32 = 0
         var symbols = ""
